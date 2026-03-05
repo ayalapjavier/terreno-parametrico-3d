@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terreno Sinusoidal 3D · Javi Ayala · Corte y sección</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 12px 24px;
+            border-radius: 40px;
+            backdrop-filter: blur(8px);
+            pointer-events: none;
+            z-index: 10;
+            font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        #equation-panel {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(20,20,30,0.85);
+            backdrop-filter: blur(12px);
+            color: #ddd;
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid #4a4a6a;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 320px;
+            z-index: 15;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        #equation-panel h3 {
+            margin: 0 0 15px 0;
+            color: #aaccff;
+            font-weight: 400;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        #equation {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 12px;
+            border-left: 4px solid #7a5af5;
+        }
+        #equation .var {
+            color: #ffaa66;
+        }
+        #equation .num {
+            color: #88ff88;
+        }
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30,30,40,0.9);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 20;
+            font-size: 13px;
+            max-width: 95%;
+        }
+        .control-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .control-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            min-width: 100px;
+        }
+        .control-item label {
+            font-weight: 400;
+            letter-spacing: 0.5px;
+            color: #aaa;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+        .control-item input {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #7a5af5;
+        }
+        .control-item input:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        .control-item span {
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            border: 1px solid #3a3a4a;
+        }
+        #cut-controls {
+            position: absolute;
+            top: 180px;
+            left: 20px;
+            background: rgba(20,20,30,0.85);
+            backdrop-filter: blur(12px);
+            color: white;
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid #4a4a6a;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 25;
+            font-size: 14px;
+            min-width: 250px;
+        }
+        #cut-controls h4 {
+            margin: 0 0 15px 0;
+            color: #ffaa66;
+            font-weight: 400;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+        .cut-item {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 15px;
+        }
+        .cut-item label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        .cut-item input {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #ff6666;
+        }
+        .cut-toggle {
+            display: flex;
+            justify-content: center;
+            margin: 15px 0 5px;
+        }
+        .cut-toggle button {
+            background: #5a3a6a;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+            border: 1px solid #8a5a9a;
+        }
+        .cut-toggle button.active {
+            background: #7a5af5;
+            border-color: #aa88ff;
+        }
+        @media (max-width: 1100px) {
+            #cut-controls { top: auto; bottom: 200px; left: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        ⚡ Terreno paramétrico con corte y sección · <strong>Javier Ayala</strong>
+    </div>
+
+    <div id="equation-panel">
+        <h3>⚙️ Ecuación del terreno</h3>
+        <div id="equation">
+            y = <span class="var">A</span> · sin(<span class="var">fx</span> · x + <span class="var">t</span>) · cos(<span class="var">fy</span> · z + 0.7<span class="var">t</span>)<br>
+            <span style="display: block; margin-top: 12px; color: #aaa; font-size: 12px;">
+                Actual: A = <span id="eq-amp" class="num">2.0</span><br>
+                fx (eje X) = <span id="eq-fx" class="num">1.20</span> · fy (eje Z) = <span id="eq-fy" class="num">0.80</span><br>
+                velocidad onda = <span id="eq-speed" class="num">0.80</span><br>
+                escala X = <span id="eq-sx" class="num">1.00</span> · escala Y (ancho) = <span id="eq-sy" class="num">1.00</span>
+            </span>
+        </div>
+    </div>
+
+    <div id="cut-controls">
+        <h4>Corte y sección</h4>
+        <div class="cut-item">
+            <label>Plano X (largo) <span id="cutX-val">0.0</span></label>
+            <input type="range" id="cutX" min="-7.5" max="7.5" step="0.1" value="0">
+        </div>
+        <div class="cut-item">
+            <label>Plano Y (altura) <span id="cutY-val">0.0</span></label>
+            <input type="range" id="cutY" min="-2" max="6" step="0.1" value="0">
+        </div>
+        <div class="cut-item">
+            <label>Plano Z (profundidad) <span id="cutZ-val">0.0</span></label>
+            <input type="range" id="cutZ" min="-7.5" max="7.5" step="0.1" value="0">
+        </div>
+        <div class="cut-toggle">
+            <button id="cutToggle">Activar corte</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="control-row">
+            <div class="control-item">
+                <label for="freqX">Frec X (largo)</label>
+                <input type="range" id="freqX" min="0.2" max="2.0" step="0.01" value="1.2">
+                <span id="freqX-val">1.20</span>
+            </div>
+            <div class="control-item">
+                <label for="freqZ">Frec Z (profundidad)</label>
+                <input type="range" id="freqZ" min="0.2" max="2.0" step="0.01" value="0.8">
+                <span id="freqZ-val">0.80</span>
+            </div>
+            <div class="control-item">
+                <label for="amp">Amplitud (altura)</label>
+                <input type="range" id="amp" min="0.5" max="10.0" step="0.1" value="2.0">
+                <span id="amp-val">2.0</span>
+            </div>
+            <div class="control-item">
+                <label for="speed">Onda</label>
+                <input type="range" id="speed" min="0.0" max="2.0" step="0.05" value="0.8">
+                <span id="speed-val">0.80</span>
+            </div>
+        </div>
+        <div class="control-row">
+            <div class="control-item">
+                <label for="rotSpeed">Turntable</label>
+                <input type="range" id="rotSpeed" min="-10" max="10" step="0.5" value="0">
+                <span id="rotSpeed-val">0.0</span>
+            </div>
+            <div class="control-item">
+                <label for="scaleX">Esc X (largo)</label>
+                <input type="range" id="scaleX" min="0.5" max="2.0" step="0.05" value="1.0">
+                <span id="scaleX-val">1.00</span>
+            </div>
+            <div class="control-item">
+                <label for="scaleY">Esc Y (ancho)</label>
+                <input type="range" id="scaleY" min="0.5" max="2.0" step="0.05" value="1.0">
+                <span id="scaleY-val">1.00</span>
+            </div>
+            <div class="control-item">
+                <label for="waveSpeed">Wave Speed</label>
+                <input type="range" id="waveSpeed" min="0" max="10" step="0.5" value="5">
+                <span id="waveSpeed-val">5.0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cargamos Three.js y OrbitControls -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- ESCENA, CÁMARA, RENDER ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111122);
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(15, 12, 20);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.localClippingEnabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // Controles de órbita
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = false;
+        controls.enableZoom = true;
+        controls.maxPolarAngle = Math.PI / 2.2;
+
+        // --- LUCES ---
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(5, 10, 7);
+        scene.add(dirLight);
+        
+        const fillLight = new THREE.PointLight(0x4466aa, 0.5);
+        fillLight.position.set(-5, 3, 5);
+        scene.add(fillLight);
+
+        const backLight = new THREE.PointLight(0xaa88ff, 0.3);
+        backLight.position.set(0, 5, -10);
+        scene.add(backLight);
+
+        // --- ELEMENTOS AUXILIARES ---
+        const gridHelper = new THREE.GridHelper(30, 20, 0x88aaff, 0x335588);
+        gridHelper.position.y = -0.5;
+        scene.add(gridHelper);
+
+        // --- MALLA PARAMÉTRICA ---
+        const tamaño = 15;
+        const divisiones = 60;
+        
+        const geometry = new THREE.BufferGeometry();
+        const vertices = [];
+        const indices = [];
+        const uvs = [];
+
+        const step = tamaño / divisiones;
+        const half = tamaño / 2;
+
+        for (let i = 0; i <= divisiones; i++) {
+            for (let j = 0; j <= divisiones; j++) {
+                const x = -half + i * step;
+                const z = -half + j * step;
+                vertices.push(x, 0, z);
+                uvs.push(i / divisiones, j / divisiones);
+            }
+        }
+
+        for (let i = 0; i < divisiones; i++) {
+            for (let j = 0; j < divisiones; j++) {
+                const a = i * (divisiones + 1) + j;
+                const b = i * (divisiones + 1) + j + 1;
+                const c = (i + 1) * (divisiones + 1) + j;
+                const d = (i + 1) * (divisiones + 1) + j + 1;
+                indices.push(a, b, c);
+                indices.push(b, d, c);
+            }
+        }
+
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geometry.setIndex(indices);
+        geometry.computeVertexNormals();
+
+        // --- MATERIALES (malla original) ---
+        const material = new THREE.MeshPhongMaterial({
+            color: 0x7a5af5,
+            emissive: 0x221133,
+            shininess: 30,
+            flatShading: false,
+            side: THREE.DoubleSide,
+            wireframe: false,
+            transparent: true,
+            opacity: 0.95,
+            clippingPlanes: []
+        });
+
+        // Material wireframe fino (original)
+        const wireframeMaterial = new THREE.MeshBasicMaterial({
+            color: 0xaaccff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.25,
+            clippingPlanes: []
+        });
+
+        const terrainMesh = new THREE.Mesh(geometry, material);
+        const wireframeMesh = new THREE.Mesh(geometry, wireframeMaterial); // Malla original
+
+        const terrainGroup = new THREE.Group();
+        terrainGroup.add(terrainMesh);
+        terrainGroup.add(wireframeMesh);
+        scene.add(terrainGroup);
+
+        // --- PLANOS DE CORTE (representación visual) ---
+        const planeMaterial = new THREE.MeshPhongMaterial({
+            color: 0xff6666,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.2,
+            emissive: 0x330000
+        });
+        const planeSize = 20;
+        const planeGeometry = new THREE.PlaneGeometry(planeSize, planeSize);
+
+        const planeX = new THREE.Mesh(planeGeometry, planeMaterial);
+        planeX.rotation.y = Math.PI / 2;
+        planeX.visible = false;
+        scene.add(planeX);
+
+        const planeY = new THREE.Mesh(planeGeometry, planeMaterial);
+        planeY.rotation.x = -Math.PI / 2;
+        planeY.visible = false;
+        scene.add(planeY);
+
+        const planeZ = new THREE.Mesh(planeGeometry, planeMaterial);
+        planeZ.visible = false;
+        scene.add(planeZ);
+
+        // --- REFERENCIAS A CONTROLES ---
+        const freqXSlider = document.getElementById('freqX');
+        const freqZSlider = document.getElementById('freqZ');
+        const ampSlider = document.getElementById('amp');
+        const speedSlider = document.getElementById('speed');
+        const rotSpeedSlider = document.getElementById('rotSpeed');
+        const scaleXSlider = document.getElementById('scaleX');
+        const scaleYSlider = document.getElementById('scaleY'); // Controla Z (profundidad)
+        const waveSpeedSlider = document.getElementById('waveSpeed');
+        
+        const freqXval = document.getElementById('freqX-val');
+        const freqZval = document.getElementById('freqZ-val');
+        const ampVal = document.getElementById('amp-val');
+        const speedVal = document.getElementById('speed-val');
+        const rotSpeedVal = document.getElementById('rotSpeed-val');
+        const scaleXval = document.getElementById('scaleX-val');
+        const scaleYval = document.getElementById('scaleY-val');
+        const waveSpeedVal = document.getElementById('waveSpeed-val');
+
+        const eqAmp = document.getElementById('eq-amp');
+        const eqFx = document.getElementById('eq-fx');
+        const eqFy = document.getElementById('eq-fy');
+        const eqSpeed = document.getElementById('eq-speed');
+        const eqSx = document.getElementById('eq-sx');
+        const eqSy = document.getElementById('eq-sy');
+
+        // Controles de corte
+        const cutXSlider = document.getElementById('cutX');
+        const cutYSlider = document.getElementById('cutY');
+        const cutZSlider = document.getElementById('cutZ');
+        const cutXval = document.getElementById('cutX-val');
+        const cutYval = document.getElementById('cutY-val');
+        const cutZval = document.getElementById('cutZ-val');
+        const cutToggleBtn = document.getElementById('cutToggle');
+        let cutActive = false;
+
+        // Lista de sliders de movimiento para habilitar/deshabilitar
+        const movementSliders = [
+            freqXSlider, freqZSlider, ampSlider, speedSlider,
+            rotSpeedSlider, scaleXSlider, scaleYSlider, waveSpeedSlider
+        ];
+
+        // --- PLANOS DE CLIPPING ---
+        const clipPlanes = [
+            new THREE.Plane(new THREE.Vector3(1, 0, 0), 0),
+            new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+            new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+        ];
+
+        function updateCutPlanes() {
+            if (!cutActive) {
+                material.clippingPlanes = [];
+                wireframeMaterial.clippingPlanes = [];
+                planeX.visible = false;
+                planeY.visible = false;
+                planeZ.visible = false;
+                return;
+            }
+
+            const cx = parseFloat(cutXSlider.value);
+            const cy = parseFloat(cutYSlider.value);
+            const cz = parseFloat(cutZSlider.value);
+
+            cutXval.textContent = cx.toFixed(1);
+            cutYval.textContent = cy.toFixed(1);
+            cutZval.textContent = cz.toFixed(1);
+
+            clipPlanes[0].constant = -cx;
+            clipPlanes[1].constant = -cy;
+            clipPlanes[2].constant = -cz;
+
+            material.clippingPlanes = clipPlanes;
+            wireframeMaterial.clippingPlanes = clipPlanes;
+
+            planeX.position.set(cx, 0, 0);
+            planeY.position.set(0, cy, 0);
+            planeZ.position.set(0, 0, cz);
+            planeX.visible = true;
+            planeY.visible = true;
+            planeZ.visible = true;
+        }
+
+        cutToggleBtn.addEventListener('click', () => {
+            cutActive = !cutActive;
+            cutToggleBtn.textContent = cutActive ? 'Desactivar corte' : 'Activar corte';
+            cutToggleBtn.classList.toggle('active', cutActive);
+            
+            movementSliders.forEach(slider => {
+                slider.disabled = cutActive;
+            });
+            
+            updateCutPlanes();
+        });
+
+        cutXSlider.addEventListener('input', updateCutPlanes);
+        cutYSlider.addEventListener('input', updateCutPlanes);
+        cutZSlider.addEventListener('input', updateCutPlanes);
+
+        updateCutPlanes();
+
+        // --- VARIABLES DE ANIMACIÓN ---
+        let time = 0;
+
+        function updateHeights() {
+            const positions = geometry.attributes.position.array;
+            const freqX = parseFloat(freqXSlider.value);
+            const freqZ = parseFloat(freqZSlider.value);
+            const amp = parseFloat(ampSlider.value);
+            const speed = parseFloat(speedSlider.value);
+            
+            freqXval.textContent = freqX.toFixed(2);
+            freqZval.textContent = freqZ.toFixed(2);
+            ampVal.textContent = amp.toFixed(1);
+            speedVal.textContent = speed.toFixed(2);
+
+            eqAmp.textContent = amp.toFixed(1);
+            eqFx.textContent = freqX.toFixed(2);
+            eqFy.textContent = freqZ.toFixed(2);
+            eqSpeed.textContent = speed.toFixed(2);
+            
+            for (let i = 0; i < positions.length; i += 3) {
+                const x = positions[i];
+                const z = positions[i + 2];
+                
+                const y = amp * (
+                    Math.sin(freqX * x * 0.5 + time * speed) * 
+                    Math.cos(freqZ * z * 0.5 + time * speed * 0.7)
+                );
+                
+                positions[i + 1] = y;
+            }
+            
+            geometry.computeVertexNormals();
+            geometry.attributes.position.needsUpdate = true;
+        }
+
+        // --- ANIMACIÓN ---
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (!cutActive) {
+                const waveSpeed = parseFloat(waveSpeedSlider.value);
+                waveSpeedVal.textContent = waveSpeed.toFixed(1);
+                time += 0.02 * (waveSpeed / 5);
+                
+                const rotSpeed = parseFloat(rotSpeedSlider.value);
+                rotSpeedVal.textContent = rotSpeed.toFixed(1);
+                if (rotSpeed !== 0) {
+                    terrainGroup.rotation.y += rotSpeed * 0.002;
+                }
+            }
+            
+            updateHeights();
+            
+            // Actualizar escalas: X con scaleX, Z (profundidad) con scaleY
+            const sx = parseFloat(scaleXSlider.value);
+            const sz = parseFloat(scaleYSlider.value); // scaleY controla Z
+            terrainGroup.scale.set(sx, 1, sz);
+            scaleXval.textContent = sx.toFixed(2);
+            scaleYval.textContent = sz.toFixed(2);
+            eqSx.textContent = sx.toFixed(2);
+            eqSy.textContent = sz.toFixed(2);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // --- AJUSTE DE VENTANA ---
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
